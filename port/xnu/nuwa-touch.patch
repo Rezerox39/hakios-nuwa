@@ -1,0 +1,78 @@
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 4427401..4dd5d51 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -109,6 +109,42 @@ bsd/dev/munge.c 			optional config_requires_u32_munging
+ bsd/dev/unix_startup.c			standard
+ 
+ bsd/dev/monotonic.c optional monotonic
++bsd/dev/hakios.input.c		standard
++bsd/dev/hakios.virtio_input.c	standard
++bsd/dev/hakios.goodix.c	standard
++bsd/dev/nuwa_fts.c		standard
++bsd/dev/hakios.buttons.c	standard
++bsd/dev/hakios.battery.c	standard
++bsd/dev/hakios.ufs.c	standard
++bsd/dev/hakios.ufshc.c	standard
++bsd/dev/hakios.net.c		standard
++bsd/dev/hakios.ipa.c		standard
++bsd/dev/hakios.cell.c		standard
++bsd/dev/hakios.virtio_net.c	standard
++bsd/dev/hakios.apple80211.c	standard
++bsd/dev/hakios.cpufreq.c	standard
++bsd/dev/hakios.adreno.c	standard
++bsd/dev/hakios.audio.c		standard
++bsd/dev/hakios.virtio_sound.c	standard
++bsd/dev/hakios.speaker.c	standard
++bsd/dev/hakios.guard.c		standard
++bsd/dev/hakios.haptic.c		standard
++bsd/dev/hakios.torch.c		standard
++bsd/dev/hakios.camera.c	standard
++bsd/dev/hakios.mic.c		standard
++bsd/dev/hakios.wifi.c		standard
++bsd/dev/hakios.adsp.c		standard
++bsd/dev/hakios.mpss.c		standard
++bsd/dev/hakios.image.c		standard
++bsd/dev/hakios.virtio_blk.c	standard
++bsd/dev/hakios.sparse.c	standard
++bsd/dev/hakios.apfs_check.c	optional apfs
++bsd/dev/hakios.sound.c		standard
++bsd/dev/hakios.qmi.c		standard
++bsd/dev/hakios.nas.c		standard
++bsd/dev/hakios.wlfw.c		standard
++bsd/dev/hakios.lx.c		standard
++bsd/dev/hakios.sta.c		standard
+ bsd/dev/dev_perfmon.c optional config_perfmon
+ 
+ bsd/libkern/crc32.c			standard
+@@ -155,6 +191,14 @@ bsd/miscfs/devfs/devfs_vfsops.c		optional devfs
+ bsd/miscfs/mockfs/mockfs_fsnode.c	optional mockfs
+ bsd/miscfs/mockfs/mockfs_vfsops.c	optional mockfs
+ bsd/miscfs/mockfs/mockfs_vnops.c	optional mockfs
++bsd/miscfs/apfs/apfs_deflate.c		optional apfs
++bsd/miscfs/apfs/apfs_zbitmap.c		optional apfs
++bsd/miscfs/apfs/apfs_lib.c		optional apfs
++bsd/miscfs/apfs/apfs_write.c		optional apfs
++bsd/miscfs/apfs/apfs_store.c		optional apfs
++bsd/miscfs/apfs/apfs_vfsops.c		optional apfs
++bsd/miscfs/apfs/apfs_vnops.c		optional apfs
++bsd/miscfs/ramfs/ramfs.c			optional ramfs
+ 
+ bsd/miscfs/routefs/routefs_ops.c	optional routefs
+ 
+@@ -361,6 +405,7 @@ bsd/security/audit/audit_syscalls.c		standard
+ bsd/security/audit/audit_worker.c		optional config_audit
+ 
+ bsd/pthread/pthread_shims.c		standard
++bsd/pthread/pthread_kext_static.c    standard
+ bsd/pthread/pthread_priority.c		standard
+ bsd/pthread/pthread_workqueue.c		standard
+ 
+@@ -383,6 +428,7 @@ bsd/kern/kern_debug.c			standard
+ bsd/kern/kern_symfile.c			standard
+ bsd/kern/kern_descrip.c			standard
+ bsd/kern/kern_guarded.c			standard
++bsd/kern/kern_minimac.c			optional config_macf
+ bsd/kern/kern_event.c			standard
+ bsd/kern/kern_control.c			optional networking
+ bsd/kern/kern_exec.c			standard

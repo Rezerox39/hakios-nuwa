@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.img
+*.bin
+*.apfs
+*.dmg
+*.dtb
+logs/
