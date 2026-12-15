@@ -1,0 +1,27 @@
+/dts-v1/;
+
+// Xiaomi 13 Pro. Started by tools/boards.py new from nuwa_blob_60.dts.
+// Every value here is to be checked against the device before it is relied on (Documentation/porting.md).
+/ {
+	name = "nuwa";                          // what the loader puts in /chosen/darwin-board
+	description = "Xiaomi 13 Pro";
+	soc = "sm8550";
+
+	// Nothing yet: a feature is listed once its driver has been seen to work on this board
+	// (Documentation/porting.md goes through them in the order to try).
+	features = <>;
+
+	backlight {
+		type = "soft";
+	};
+
+	loader {
+		fb-base = <0xb8000000>;
+	};
+
+	boot {
+		fastboot-product = "nuwa";
+		cpus = <8>;
+		bootargs = "thermal=0", "gpu=0";
+	};
+};

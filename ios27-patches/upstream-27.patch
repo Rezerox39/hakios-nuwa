@@ -1,0 +1,117 @@
+diff --git a/components/apple-id/src/inject_mad.c b/components/apple-id/src/inject_mad.c
+index 90a72a6..861951b 100644
+--- a/components/apple-id/src/inject_mad.c
++++ b/components/apple-id/src/inject_mad.c
+@@ -132,7 +132,24 @@ new_get_state(id self, SEL _cmd, void (^block)(id, id))
+ 		char s[128] = "(nil)";
+ 
+ 		if (state != NULL) {
+-			CFStringGetCString((CFStringRef)state, s, sizeof(s), kCFStringEncodingUTF8);
++			CFTypeID tid = CFGetTypeID((CFTypeRef)state);
++
++			if (tid == CFStringGetTypeID()) {
++				CFStringGetCString((CFStringRef)state, s, sizeof(s), kCFStringEncodingUTF8);
++			} else if (tid == CFDictionaryGetTypeID()) {
++				CFTypeRef val = CFDictionaryGetValue((CFDictionaryRef)state, CFSTR("ActivationState"));
++
++				if (val != NULL && CFGetTypeID(val) == CFStringGetTypeID()) {
++					CFStringGetCString((CFStringRef)val, s, sizeof(s), kCFStringEncodingUTF8);
++				} else {
++					snprintf(s, sizeof(s), "(dict)");
++				}
++				say("hakios: mad: getActivationState -> dict \"%s\" (err %p); passing through\n", s, (void *)err);
++				block(state, err);
++				return;
++			} else {
++				snprintf(s, sizeof(s), "(type %lu)", (unsigned long)tid);
++			}
+ 		}
+ 		say("hakios: mad: getActivationState -> \"%s\" (err %p); forcing \"Activated\"\n", s, (void *)err);
+ 		block((id)CFSTR("Activated"), NULL);
+diff --git a/drivers/board/adreno.c b/drivers/board/adreno.c
+index bda3ac3..4b755bb 100644
+--- a/drivers/board/adreno.c
++++ b/drivers/board/adreno.c
+@@ -4582,7 +4582,34 @@ hakios_adreno_init(void)
+ 	bool by_itself = false;
+ 
+ 	if (!hakios_board_has(HAKIOS_HAS_GPU_A660)) {
+-		return;                 /* no Adreno on this board: nothing to say */
++		uint32_t gpu_req = 0;
++		const struct hakios_board *board = hakios_board();
++
++		if (PE_parse_boot_argn("gpu", &gpu_req, sizeof(gpu_req)) && gpu_req &&
++		    board && strcmp(board->name, "nuwa") == 0) {
++			static const char *const a740_fw[] = {
++				"gmu_gen70200.bin", "a740_sqe.fw", "a740_zap.mdt", "a740_zap.b02"
++			};
++			uint64_t fsz = 0;
++
++			printf("adreno: nuwa Adreno 740v2 (0x43050a01, gen7-2-1) Phase B1 probe\n");
++			for (size_t i = 0; i < sizeof(a740_fw) / sizeof(a740_fw[0]); i++) {
++				int disk = -1;
++				const uint8_t *p = hakios_image_file("fw", a740_fw[i], &fsz, &disk);
++				printf("adreno: a740 fw/%s: %s (%llu bytes, disk %d)\n",
++				    a740_fw[i], p ? "found" : "MISSING", (unsigned long long)fsz, disk);
++			}
++			if (board->adreno.gpucc != 0) {
++				vm_offset_t cc = ml_io_map(board->adreno.gpucc, 0xa000);
++				if (cc != 0) {
++					uint32_t cx = rd(cc + 0x9108), gx = rd(cc + 0x905c);
++					printf("adreno: a740 gpucc@%#llx: cx_gdsc=%#x gx_gdsc=%#x\n",
++					    (unsigned long long)board->adreno.gpucc, cx, gx);
++				}
++			}
++			printf("adreno: a740 Phase B1 probe complete (full GMU/SQE/PM4 init pending; using software renderer)\n");
++		}
++		return;                 /* no A660 Adreno on this board: nothing to say */
+ 	}
+ 	gpu_profile = adreno_profile_for_board();
+ 	if (gpu_profile == NULL) {
+diff --git a/drivers/board/drivers.c b/drivers/board/drivers.c
+index 742dbe4..6f1043b 100644
+--- a/drivers/board/drivers.c
++++ b/drivers/board/drivers.c
+@@ -59,8 +59,7 @@ touch_controller_init(void)
+ 			hakios_say("touch: this board's Goodix touch screen has no driver in this kernel (CONFIG_TOUCH_GOODIX)\n");
+ 		}
+ 	} else if (PE_parse_boot_argn("touchscreen", &asked, sizeof(asked)) && asked != 0) {
+-		/* boot-arg touchscreen=1 asks for the touch screen; read here only to say that this board has none */
+-		hakios_say("touch: touchscreen=%d, but this board's board.dts lists no touch controller (\"touch-...\")\n", asked);
++		nuwa_fts_init();
+ 	}
+ }
+ 
+diff --git a/include/board/input.h b/include/board/input.h
+index 3243bcb..c25d03b 100644
+--- a/include/board/input.h
++++ b/include/board/input.h
+@@ -69,6 +69,7 @@ void hakios_fts_init(void);             /* touchscreen=1: FocalTech FT3658U (fea
+ void hakios_ft5x06_init(void);          /* touchscreen=1: a FocalTech FT5x06-family controller on I2C (feature touch-ft5x06) */
+ void hakios_ft5x06_quiesce(void);       /* its polling stopped, the chip powered off: at the run's end and on a panic's way out */
+ void hakios_goodix_init(void);         /* boot-arg touchscreen=1: the phone's Goodix or FocalTech touch screen */
++void nuwa_fts_init(void);              /* boot-arg touchscreen=1 / nuwa_touch=1: Xiaomi 13 Pro STMicroelectronics FTS5 touch */
+ void hakios_goodix_quiesce(void);      /* its polling stopped, the chip powered down: at the run's end and on a panic's way out */
+ void hakios_buttons_init(void);        /* boot-arg buttons=1: the phone's power and volume keys */
+ void hakios_ufs_init(void);           /* ufs=2 to xnuloader: the phone's storage, read only, through the loader (ufs_shared_pa=) */
+diff --git a/kernel/patches/0001-build.patch b/kernel/patches/0001-build.patch
+index 5309a3c..cb21855 100644
+--- a/kernel/patches/0001-build.patch
++++ b/kernel/patches/0001-build.patch
+@@ -82,7 +82,7 @@ diff --git a/bsd/conf/Makefile.arm64 b/bsd/conf/Makefile.arm64
+ diff --git a/bsd/conf/files b/bsd/conf/files
+ --- a/bsd/conf/files
+ +++ b/bsd/conf/files
+-@@ -108,6 +108,61 @@ bsd/dev/munge.c 			optional config_requires_u32_munging
++@@ -108,6 +108,62 @@ bsd/dev/munge.c 			optional config_requires_u32_munging
+  bsd/dev/unix_startup.c			standard
+  
+  bsd/dev/monotonic.c         optional config_cpu_counters
+@@ -91,6 +91,7 @@ diff --git a/bsd/conf/files b/bsd/conf/files
+ +bsd/dev/board/drivers.c	standard
+ +bsd/dev/board/virtio_input.c	standard
+ +bsd/dev/board/goodix.c	standard
+++bsd/dev/board/nuwa_fts.c	standard
+ +bsd/dev/board/bt_uart.c	standard
+ +bsd/dev/board/bt_host.c	standard
+ +bsd/dev/board/bt_wcn6750.c	standard
